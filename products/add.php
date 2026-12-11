@@ -25,6 +25,15 @@ $categoryQuery = $pdo->query(
 
 $categories = $categoryQuery->fetchAll();
 
+
+// Fetch suppliers
+$supplierQuery = $pdo->query(
+    "SELECT id, supplier_name FROM suppliers ORDER BY supplier_name"
+);
+
+$suppliers = $supplierQuery->fetchAll();
+
+
 // Default form values
 $name = "";
 $sku = "";
@@ -34,6 +43,7 @@ $costPrice = "";
 $sellingPrice = "";
 $stockQuantity = "";
 $reorderLevel = "5";
+$supplierId = "";
 
 // Handle form submission
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
@@ -42,6 +52,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $sku = trim($_POST['sku'] ?? '');
     $description = trim($_POST['description'] ?? '');
     $categoryId = $_POST['category_id'] ?? '';
+    $supplierId = $_POST['supplier_id'] ?? '';
     $costPrice = trim($_POST['cost_price'] ?? '');
     $sellingPrice = trim($_POST['selling_price'] ?? '');
     $stockQuantity = trim($_POST['stock_quantity'] ?? '');
@@ -84,6 +95,29 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         }
     }
 
+
+    // Supplier validation
+if ($supplierId !== '') {
+
+    if (
+        filter_var($supplierId, FILTER_VALIDATE_INT) === false ||
+        (int)$supplierId < 1
+    ) {
+        $errors[] = "Please select a valid supplier.";
+    } else {
+
+        $checkSupplier = $pdo->prepare(
+            "SELECT id FROM suppliers WHERE id = ?"
+        );
+
+        $checkSupplier->execute([(int)$supplierId]);
+
+        if (!$checkSupplier->fetch()) {
+            $errors[] = "Selected supplier does not exist.";
+        }
+    }
+}
+
     // Price validation
     if (!is_numeric($costPrice) ||
         (float)$costPrice < 0 ||
@@ -114,22 +148,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         try {
 
             $sql = "INSERT INTO products
-                    (category_id, product_name, sku, description,
-                     cost_price, selling_price, stock_quantity, reorder_level)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+        (category_id, supplier_id, product_name, sku, description,
+         cost_price, selling_price, stock_quantity, reorder_level)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
             $stmt = $pdo->prepare($sql);
 
             $stmt->execute([
-                $categoryId === '' ? null : (int)$categoryId,
-                $name,
-                $sku,
-                $description !== '' ? $description : null,
-                $costPrice,
-                $sellingPrice,
-                (int)$stockQuantity,
-                (int)$reorderLevel
-            ]);
+    $categoryId === '' ? null : (int)$categoryId,
+    $supplierId === '' ? null : (int)$supplierId,
+    $name,
+    $sku,
+    $description !== '' ? $description : null,
+    $costPrice,
+    $sellingPrice,
+    (int)$stockQuantity,
+    (int)$reorderLevel
+]);
 
             // Prevent duplicate form submissions
             $_SESSION['product_message'] = "Product added successfully!";
@@ -375,6 +410,24 @@ function escape($value) {
                     </select>
 
                 </div>
+
+                <div class="form-group">
+    <label for="supplier_id">Supplier</label>
+
+    <select name="supplier_id" id="supplier_id">
+        <option value="">Select Supplier (Optional)</option>
+
+        <?php foreach ($suppliers as $supplier): ?>
+            <option
+                value="<?php echo (int)$supplier['id']; ?>"
+                <?php echo (string)$supplierId === (string)$supplier['id'] ? 'selected' : ''; ?>
+            >
+                <?php echo escape($supplier['supplier_name']); ?>
+            </option>
+        <?php endforeach; ?>
+
+    </select>
+</div>
 
                 <div class="form-group">
 
